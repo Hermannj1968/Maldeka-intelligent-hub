@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maldeka Intelligence Hub</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+        'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    
+    // Icon components
+    const Search = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+    );
+    
+    const RefreshCw = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+    );
+    
+    const BookmarkPlus = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+      </svg>
+    );
+    
+    const BookmarkCheck = ({ className }) => (
+      <svg className={className} fill="currentColor" viewBox="0 0 24 24">
+        <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+      </svg>
+    );
+    
+    const Loader2 = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+    );
+    
+    const Filter = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+      </svg>
+    );
+    
+    const Download = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+      </svg>
+    );
+    
+    const ExternalLink = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+      </svg>
+    );
+    
+    // Maldeka M Icon
+    const MaldekaIcon = ({ className = "w-8 h-8" }) => (
+      <svg viewBox="0 0 100 100" className={className} fill="currentColor">
+        <path d="M20 80 L20 30 L50 60 L80 30 L80 80 L70 80 L70 45 L50 65 L30 45 L30 80 Z" />
+      </svg>
+    );
+
+    function MaldekaIntelligenceHub() {
+      const [news, setNews] = useState([]);
+      const [loading, setLoading] = useState(false);
+      const [activeFilter, setActiveFilter] = useState('all');
+      const [bookmarked, setBookmarked] = useState(new Set());
+      const [lastUpdated, setLastUpdated] = useState(null);
+      const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+      const [nextRefreshIn, setNextRefreshIn] = useState(null);
+
+      const platforms = [
+        { id: 'all', name: 'All Updates', color: 'bg-purple-600' },
+        { id: 'microsoft', name: 'Microsoft 365 & Copilot', color: 'bg-blue-600' },
+        { id: 'chatgpt', name: 'ChatGPT/OpenAI', color: 'bg-green-600' },
+        { id: 'claude', name: 'Claude/Anthropic', color: 'bg-purple-500' },
+        { id: 'gemini', name: 'Gemini/Google', color: 'bg-red-600' },
+        { id: 'perplexity', name: 'Perplexity', color: 'bg-cyan-600' },
+        { id: 'grok', name: 'Grok/xAI', color: 'bg-gray-700' },
+      ];
+
+      const sampleNews = [
+        {
+          title: "Microsoft Copilot Studio Gets New Agent Builder",
+          summary: "Microsoft announced enhanced agent building capabilities in Copilot Studio, allowing organizations to create custom AI agents without code. The new visual builder includes pre-built templates for common business scenarios like HR support, IT helpdesk, and customer service. Integration with Microsoft 365 apps is now seamless.",
+          platform: "microsoft",
+          date: "Jan 28, 2026",
+          importance: "high",
+          teachingTip: "Show trainees how to build a simple FAQ chatbot using the new templates. This demonstrates practical AI automation without requiring coding skills.",
+          source: "Microsoft Tech Community",
+          url: "https://techcommunity.microsoft.com/blog/copilot-studio-blog/"
+        },
+        {
+          title: "ChatGPT Canvas Mode Now Available for All Users",
+          summary: "OpenAI rolled out Canvas mode to all ChatGPT users, including free tier. This side-by-side editing interface allows real-time collaboration on documents and code. Users can now highlight specific sections for targeted edits, making it ideal for iterative writing and programming tasks.",
+          platform: "chatgpt",
+          date: "Jan 27, 2026",
+          importance: "high",
+          teachingTip: "Create a hands-on exercise where trainees draft a business email in Canvas mode, then use targeted prompts to refine tone and clarity. This shows the power of iterative AI collaboration.",
+          source: "OpenAI Blog",
+          url: "https://openai.com/blog/"
+        },
+        {
+          title: "Claude Projects Now Support Team Collaboration",
+          summary: "Anthropic introduced team collaboration features for Claude Projects. Multiple users can now share context, custom instructions, and conversation history within a project. This is particularly useful for teams working on documentation, research, or technical writing projects together.",
+          platform: "claude",
+          date: "Jan 26, 2026",
+          importance: "medium",
+          teachingTip: "Demonstrate how a training team can maintain a shared project with company-specific guidelines and examples, ensuring consistent AI outputs across all team members.",
+          source: "Anthropic Product Updates",
+          url: "https://www.anthropic.com/news"
+        },
+        {
+          title: "Microsoft 365 Copilot Now in Excel Advanced Features",
+          summary: "Copilot in Excel can now create Python-based custom functions, generate complex pivot tables from natural language, and perform advanced data analysis including regression and forecasting. The feature requires a Copilot Pro license but significantly reduces time spent on data manipulation.",
+          platform: "microsoft",
+          date: "Jan 25, 2026",
+          importance: "high",
+          teachingTip: "Build a lesson around converting a messy sales spreadsheet into an executive dashboard using only natural language prompts. This showcases real ROI for Copilot investments.",
+          source: "Microsoft 365 Blog",
+          url: "https://www.microsoft.com/en-us/microsoft-365/blog/"
+        },
+        {
+          title: "Google Gemini 2.0 Launches with Native Image Generation",
+          summary: "Google announced Gemini 2.0 with built-in image generation capabilities powered by Imagen 3. Users can now generate images directly in chat without switching tools. The model also features improved reasoning for complex multi-step problems and extended context windows up to 2 million tokens.",
+          platform: "gemini",
+          date: "Jan 24, 2026",
+          importance: "high",
+          teachingTip: "Compare image generation quality across different AI tools in a live demo. Show how Gemini's native integration speeds up workflows versus using separate tools.",
+          source: "Google AI Blog",
+          url: "https://blog.google/technology/ai/"
+        },
+        {
+          title: "Perplexity Introduces 'Spaces' for Organized Research",
+          summary: "Perplexity launched Spaces, allowing users to organize research into dedicated workspaces with custom instructions and source preferences. Each Space maintains its own conversation history and can be shared with team members. Perfect for long-term research projects or knowledge bases.",
+          platform: "perplexity",
+          date: "Jan 23, 2026",
+          importance: "medium",
+          teachingTip: "Create a Space for 'AI Training Resources' and demonstrate how to build a living knowledge base that trainees can reference. Show how to set custom instructions for consistent output formatting.",
+          source: "Perplexity Blog",
+          url: "https://blog.perplexity.ai/"
+        },
+        {
+          title: "ChatGPT GPT-4.5 Released with Enhanced Coding Abilities",
+          summary: "OpenAI quietly released GPT-4.5 with significantly improved coding capabilities. The model shows better understanding of entire codebases, can debug more effectively, and writes more efficient code. Early testing shows 35% improvement in coding benchmarks compared to GPT-4.",
+          platform: "chatgpt",
+          date: "Jan 22, 2026",
+          importance: "high",
+          teachingTip: "Run a live coding challenge where trainees use GPT-4.5 to debug a broken script. Compare results with previous versions to demonstrate the improvement.",
+          source: "OpenAI Documentation",
+          url: "https://platform.openai.com/docs/"
+        },
+        {
+          title: "Microsoft Teams Gets AI Meeting Summarization in Free Tier",
+          summary: "Microsoft expanded AI-powered meeting summaries to Teams free users. The feature automatically generates action items, key decisions, and participant contributions after meetings. Summaries can be exported to OneNote or shared via email.",
+          platform: "microsoft",
+          date: "Jan 21, 2026",
+          importance: "medium",
+          teachingTip: "Host a mock meeting and show trainees how to review the AI summary afterward. Teach them to verify AI-generated action items before distributing to the team.",
+          source: "Microsoft Teams Blog",
+          url: "https://techcommunity.microsoft.com/category/teams"
+        },
+        {
+          title: "Grok 3 Beta Opens to xAI Premium Subscribers",
+          summary: "xAI launched Grok 3 beta with real-time X (Twitter) integration and improved reasoning capabilities. The model can access and analyze current events as they happen, making it valuable for trend analysis and social listening. Beta access is limited to premium subscribers.",
+          platform: "grok",
+          date: "Jan 20, 2026",
+          importance: "low",
+          teachingTip: "Show how Grok's real-time capabilities differ from other AI tools. Use it to analyze trending topics and demonstrate when real-time data matters versus when it doesn't.",
+          source: "xAI Announcement",
+          url: "https://x.ai/"
+        },
+        {
+          title: "Claude Artifacts Now Support Interactive Data Visualizations",
+          summary: "Anthropic enhanced Claude's Artifacts feature to support interactive charts and data visualizations using popular libraries. Users can now create dynamic dashboards, interactive graphs, and data exploration tools directly in conversations.",
+          platform: "claude",
+          date: "Jan 19, 2026",
+          importance: "medium",
+          teachingTip: "Upload a sample dataset and have Claude create an interactive dashboard. Show trainees how this eliminates the need for separate visualization tools for quick data exploration.",
+          source: "Anthropic Release Notes",
+          url: "https://www.anthropic.com/news"
+        },
+        {
+          title: "Microsoft Copilot for PowerPoint Adds Brand Template Support",
+          summary: "Copilot in PowerPoint now respects company brand guidelines and templates. Organizations can upload brand assets, and Copilot will automatically apply them when generating presentations. This ensures corporate consistency across AI-generated content.",
+          platform: "microsoft",
+          date: "Jan 18, 2026",
+          importance: "medium",
+          teachingTip: "Demonstrate the before/after of AI-generated presentations with and without brand templates. Emphasize the importance of maintaining brand consistency even when using AI tools.",
+          source: "Microsoft 365 Roadmap",
+          url: "https://www.microsoft.com/en-us/microsoft-365/roadmap"
+        },
+        {
+          title: "Gemini Workspace Extension Links Gmail, Docs, and Calendar",
+          summary: "Google's Gemini now has deeper workspace integration, allowing it to pull information from Gmail, Google Docs, and Calendar simultaneously. Users can ask questions like 'What did Sarah say about the Q1 budget in her last email?' and get accurate responses.",
+          platform: "gemini",
+          date: "Jan 17, 2026",
+          importance: "high",
+          teachingTip: "Create scenarios where trainees need to find information scattered across multiple Google apps. Show how Gemini's integration saves time compared to manual searching.",
+          source: "Google Workspace Updates",
+          url: "https://workspaceupdates.googleblog.com/"
+        }
+      ];
+
+      // Auto-refresh every 2 hours
+      useEffect(() => {
+        if (!autoRefreshEnabled) {
+          setNextRefreshIn(null);
+          return;
+        }
+
+        if (news.length === 0) {
+          fetchNews();
+        }
+
+        const twoHours = 2 * 60 * 60 * 1000;
+        const nextRefreshTime = Date.now() + twoHours;
+
+        const countdownInterval = setInterval(() => {
+          const remaining = nextRefreshTime - Date.now();
+          if (remaining > 0) {
+            const hours = Math.floor(remaining / (60 * 60 * 1000));
+            const minutes = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000));
+            setNextRefreshIn(`${hours}h ${minutes}m`);
+          }
+        }, 60000);
+
+        const intervalId = setInterval(() => {
+          console.log('Auto-refreshing news...');
+          fetchNews();
+        }, twoHours);
+
+        return () => {
+          clearInterval(intervalId);
+          clearInterval(countdownInterval);
+        };
+      }, [autoRefreshEnabled, lastUpdated]);
+
+      const fetchNews = async () => {
+        setLoading(true);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        setNews(sampleNews);
+        setLastUpdated(new Date());
+        setLoading(false);
+      };
+
+      const toggleBookmark = (index) => {
+        const newBookmarked = new Set(bookmarked);
+        if (newBookmarked.has(index)) {
+          newBookmarked.delete(index);
+        } else {
+          newBookmarked.add(index);
+        }
+        setBookmarked(newBookmarked);
+      };
+
+      const exportBookmarks = () => {
+        const bookmarkedNews = news.filter((_, index) => bookmarked.has(index));
+        const text = bookmarkedNews.map(item => 
+          `${item.title}\n${item.platform.toUpperCase()} | ${item.date}\n${item.summary}\nTeaching Tip: ${item.teachingTip}\n\n`
+        ).join('---\n\n');
+        
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bookmarked-updates.txt';
+        a.click();
+      };
+
+      const filteredNews = activeFilter === 'all' 
+        ? news 
+        : news.filter(item => item.platform === activeFilter);
+
+      const getPlatformColor = (platform) => {
+        const platformObj = platforms.find(p => p.id === platform);
+        return platformObj?.color || 'bg-gray-500';
+      };
+
+      const getImportanceBadge = (importance) => {
+        const colors = {
+          high: 'bg-red-100 text-red-800 border-red-200',
+          medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+          low: 'bg-green-100 text-green-800 border-green-200'
+        };
+        return colors[importance] || colors.medium;
+      };
+
+      return (
+        <div className="min-h-screen" style={{ backgroundColor: '#e8dff5' }}>
+          {/* Header */}
+          <div style={{ backgroundColor: '#f5f3f7' }} className="shadow-sm border-b border-purple-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <MaldekaIcon className="w-10 h-10 text-purple-600" />
+                    <h1 className="text-3xl font-bold text-gray-900">Maldeka Intelligence Hub</h1>
+                  </div>
+                  <p className="text-gray-700 mt-1">Tech Made Simple - Training That Speaks Your Language</p>
+                  <div className="mt-2 bg-purple-50 border border-purple-200 rounded px-3 py-1 inline-block">
+                    <p className="text-sm text-purple-700">
+                      <strong>Demo Mode:</strong> Showing realistic sample data. See instructions below for live version.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-3 flex-wrap">
+                  <button
+                    onClick={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+                    className={`flex items-center gap-2 px-4 py-3 rounded-lg transition-colors shadow-sm ${
+                      autoRefreshEnabled 
+                        ? 'bg-green-600 text-white hover:bg-green-700' 
+                        : 'bg-gray-400 text-white hover:bg-gray-500'
+                    }`}
+                  >
+                    <RefreshCw className="w-5 h-5" />
+                    Auto-refresh: {autoRefreshEnabled ? 'ON' : 'OFF'}
+                  </button>
+                  {bookmarked.size > 0 && (
+                    <button
+                      onClick={exportBookmarks}
+                      className="flex items-center gap-2 bg-purple-600 text-white px-4 py-3 rounded-lg hover:bg-purple-700 transition-colors shadow-sm"
+                    >
+                      <Download className="w-5 h-5" />
+                      Export ({bookmarked.size})
+                    </button>
+                  )}
+                  <button
+                    onClick={fetchNews}
+                    disabled={loading}
+                    className="flex items-center gap-2 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 disabled:bg-purple-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Loading...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-5 h-5" />
+                        Load Updates
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              {lastUpdated && (
+                <div className="flex items-center gap-4 text-sm text-slate-600 flex-wrap mt-3">
+                  <p>Last updated: {lastUpdated.toLocaleString()}</p>
+                  {autoRefreshEnabled && nextRefreshIn && (
+                    <p className="text-purple-600 font-medium">
+                      • Next refresh in: {nextRefreshIn}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Platform Filters */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="flex items-center gap-3 flex-wrap">
+              <Filter className="w-5 h-5 text-slate-600" />
+              {platforms.map(platform => (
+                <button
+                  key={platform.id}
+                  onClick={() => setActiveFilter(platform.id)}
+                  className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                    activeFilter === platform.id
+                      ? `${platform.color} text-white shadow-md`
+                      : 'text-slate-700 hover:bg-purple-100 border border-purple-200'
+                  }`}
+                  style={activeFilter !== platform.id ? { backgroundColor: '#f5f3f7' } : {}}
+                >
+                  {platform.name}
+                  {platform.id !== 'all' && activeFilter === 'all' && news.length > 0 && (
+                    <span className="ml-2 text-xs opacity-75">
+                      ({news.filter(item => item.platform === platform.id).length})
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* News Feed */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+            {filteredNews.length === 0 && !loading ? (
+              <div className="text-center py-16 rounded-lg shadow-sm" style={{ backgroundColor: '#f5f3f7' }}>
+                <Search className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-600 text-lg">Click "Load Updates" to see the latest news</p>
+                <p className="text-slate-500 text-sm mt-2">Demo mode: Shows realistic sample data</p>
+              </div>
+            ) : (
+              <div className="grid gap-6">
+                {filteredNews.map((item, index) => {
+                  const originalIndex = news.indexOf(item);
+                  return (
+                    <div
+                      key={index}
+                      className="rounded-lg shadow-sm border border-purple-100 p-6 hover:shadow-md transition-shadow"
+                      style={{ backgroundColor: '#f5f3f7' }}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-3 flex-wrap">
+                            <span className={`${getPlatformColor(item.platform)} text-white text-xs font-semibold px-3 py-1 rounded-full`}>
+                              {platforms.find(p => p.id === item.platform)?.name || item.platform}
+                            </span>
+                            <span className={`text-xs font-medium px-2 py-1 rounded border ${getImportanceBadge(item.importance)}`}>
+                              {item.importance?.toUpperCase()}
+                            </span>
+                            {item.date && (
+                              <span className="text-xs text-slate-500">{item.date}</span>
+                            )}
+                            {item.source && (
+                              <span className="text-xs text-slate-400">Source: {item.source}</span>
+                            )}
+                          </div>
+                          
+                          <a 
+                            href={item.url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="group inline-flex items-center gap-2 mb-2 hover:text-purple-600 transition-colors"
+                          >
+                            <h3 className="text-xl font-semibold text-slate-900 group-hover:text-purple-600">
+                              {item.title}
+                            </h3>
+                            <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-purple-600 flex-shrink-0" />
+                          </a>
+                          
+                          <p className="text-slate-700 mb-4 leading-relaxed">
+                            {item.summary}
+                          </p>
+                          
+                          {item.teachingTip && (
+                            <div className="bg-purple-50 border-l-4 border-purple-500 p-4 rounded">
+                              <p className="text-sm font-medium text-purple-900 mb-1">
+                                💡 Teaching Tip:
+                              </p>
+                              <p className="text-sm text-purple-800">
+                                {item.teachingTip}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <button
+                          onClick={() => toggleBookmark(originalIndex)}
+                          className="flex-shrink-0 p-2 hover:bg-purple-50 rounded-lg transition-colors"
+                          title={bookmarked.has(originalIndex) ? "Remove bookmark" : "Add bookmark"}
+                        >
+                          {bookmarked.has(originalIndex) ? (
+                            <BookmarkCheck className="w-6 h-6 text-purple-600" />
+                          ) : (
+                            <BookmarkPlus className="w-6 h-6 text-slate-400" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Instructions Footer */}
+          {news.length > 0 && (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+              <div className="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg p-6">
+                <h3 className="text-lg font-semibold text-purple-900 mb-3 flex items-center gap-2">
+                  <ExternalLink className="w-5 h-5" />
+                  Want Live Updates? Here's How:
+                </h3>
+                <div className="space-y-2 text-sm text-slate-700">
+                  <p><strong>Option 1: RSS Feed Aggregator</strong> - Set up a simple RSS reader that pulls from official blogs (free, no coding needed)</p>
+                  <p><strong>Option 2: Custom Web Scraper</strong> - Build a Node.js script that checks sources daily and emails you summaries</p>
+                  <p><strong>Option 3: API Integration</strong> - Use news APIs like NewsAPI.org to fetch tech news automatically</p>
+                  <p className="text-slate-600 italic mt-3">Contact your developer or reach out for detailed setup instructions!</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<MaldekaIntelligenceHub />);
+  </script>
+</body>
+</html>
